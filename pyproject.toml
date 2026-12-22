@@ -1,0 +1,26 @@
+[tool.ruff]
+target-version = "py313"
+line-length = 160
+extend-exclude = ["cloud"]  # separate web app and backend, not part of the integration
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003", "RUF005", "RUF012", "RUF059", "SIM102", "SIM105", "SIM108", "B007", "B008", "B905", "E731", "E402"]
+
+[tool.ruff.lint.per-file-ignores]
+"custom_components/hearth/config_flow.py" = ["F403", "F405"]
+"custom_components/hearth/websocket.py" = ["F403", "F405"]
+"tests/*" = ["B", "SIM", "RUF", "F403", "F405", "E731", "E402"]
+
+[tool.mypy]
+python_version = "3.13"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = false
+files = ["custom_components/hearth"]
+
+# Baseline: these modules still carry typing noise from Home Assistant's JSON and State types.
+# New modules are type-checked strictly; remove a name from this list once its errors are fixed.
+[[tool.mypy.overrides]]
+module = ["custom_components.hearth.alerts","custom_components.hearth.autopilot","custom_components.hearth.config_flow","custom_components.hearth.consumption_feature","custom_components.hearth.energy","custom_components.hearth.heating","custom_components.hearth.household","custom_components.hearth.ladder","custom_components.hearth.learning","custom_components.hearth.llm_api","custom_components.hearth.motion_lights","custom_components.hearth.powerguard_feature","custom_components.hearth.price_rules","custom_components.hearth.price_rules_feature","custom_components.hearth.routines","custom_components.hearth.runtime","custom_components.hearth.sealion7_feature","custom_components.hearth.security","custom_components.hearth.services","custom_components.hearth.speech","custom_components.hearth.tariff","custom_components.hearth.visitors","custom_components.hearth.websocket"]
+ignore_errors = true
