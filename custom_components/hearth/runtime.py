@@ -252,6 +252,7 @@ class Hearth:
         saved = data.get("features", {})
         for feature in self.features:
             feature.load(saved.get(feature.name))
+        await self.database.prime()   # tariff and sensor list are read from hearth.db from here on
         self._schedule_reminders()
         self._track_watches()
         self._schedule_energy()

@@ -1,5 +1,13 @@
 # Hearth — changelog
 
+## 0.112.0
+
+- New: Hearth now reads your own tariff and its sensor list from `hearth.db` (step 3 of the move to one database). Everything else is still read from the older files.
+- New: if your rates are lost and fall back to Hearth's examples, prices keep coming from the tariff in `hearth.db`, and the rates and their windows are put back into the settings by themselves, with nothing to type.
+- New: a sensor choice that disappears from the settings is taken back from `hearth.db` at start. One you cleared on purpose stays cleared.
+- Change: rates you have just changed win until they reach the database, and an unreadable database leaves Hearth on its settings, as before.
+- Change: the database status says where the tariff came from and which sensors it put back.
+
 ## 0.111.0
 
 - New: Hearth reviews itself every night from its own database. It scores each plan by how close its expected battery charge was to what happened, checks whether the battery was full by 17:00 on the last 14 days, counts how often each rule was actually carried out, and watches its own faults (database, Appwrite). Findings become plain lessons, told once each; the overview carries them as `improve`.

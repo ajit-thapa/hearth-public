@@ -1,7 +1,7 @@
 """Rates that look after themselves: read from the retailer's sensors, filled from the newest saved copy, never typed.
 
-Sources, best first: the retailer's own sensors (peak rate, daily supply charge), then a local backup, then the copy in
-Appwrite. Only prices still at Hearth's examples are filled from a copy; the sensors keep following the bill."""
+Sources, best first: the retailer's own sensors (peak rate, daily supply charge), then your tariff in hearth.db, then a
+local backup, then the copy in Appwrite. Only prices still at Hearth's examples are filled from a copy; the sensors keep following the bill."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from homeassistant.core import CoreState
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import appwrite, rates
+from . import appwrite, mirror, rates
 from .feature import Feature
 
 _LOGGER = logging.getLogger(__name__)
@@ -72,6 +72,10 @@ class Rates(Feature):
         if not left or (self._tried and now - self._tried < COPY_EVERY):
             return {}, ""
         self._tried = now
+        if (p := self.brain.database.own_plan()) is not None:
+            found = mirror.plan_rates(p)   # only worth it when it holds a real price for one still at the example
+            if any(abs(found.get(k, DEFAULTS[k]) - float(DEFAULTS[k])) > rates.SAME for k in left):
+                return found, "your tariff in hearth.db"
         if found := await self.brain.backup.old_rates():
             return found[0], f"the backup of {found[1]}"
         if self.brain.appwrite.configured():
@@ -88,6 +92,8 @@ class Rates(Feature):
         found = self.sensors()
         saved, where = await self.saved(self._covered(opts, found), opts)
         changes = rates.wanted(opts, found, saved, dt_util.now().month)
+        if changes and where == "your tariff in hearth.db":
+            changes.update(self._windows(opts))
         if not changes:
             return {}
         source = " and ".join(p for p in ("your tariff sensors" if found else "", where if saved else "") if p)
@@ -97,6 +103,16 @@ class Rates(Feature):
         self.brain.save()
         self.hass.config_entries.async_update_entry(self.brain.entry, options={**self.brain.entry.options, **changes})  # reloads Hearth
         return changes
+
+    def _windows(self, opts: dict[str, Any]) -> dict[str, Any]:
+        """The windows of the stored tariff, for those still at Hearth's example: lost with the rates, put back with them."""
+        from .const import DEFAULTS
+        p = self.brain.database.own_plan()
+        if p is None:
+            return {}
+        def same(a: Any, b: Any) -> bool:   # months are a set, whatever order they were typed in
+            return sorted(int(m) for m in a) == sorted(int(m) for m in b) if isinstance(a, list | tuple) else a == b
+        return {k: v for k, v in mirror.plan_windows(p).items() if same(opts.get(k, DEFAULTS[k]), DEFAULTS[k]) and not same(v, DEFAULTS[k])}
 
     @staticmethod
     def _covered(opts: dict[str, Any], found: dict[str, float]) -> dict[str, float]:

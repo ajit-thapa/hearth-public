@@ -141,6 +141,13 @@ class EnergyBrain:
 
     # ---- inputs ---------------------------------------------------------
     def plan(self) -> tariff.Plan:
+        """Your tariff as read from hearth.db; the settings only when the database has none or cannot be read."""
+        db = getattr(self.brain, "database", None)
+        if db is not None and (p := db.own_plan()) is not None:
+            return p
+        return self.options_plan()
+
+    def options_plan(self) -> tariff.Plan:
         o = self.brain.opts
         kind = str(o.get(CONF_TARIFF_TYPE) or "tou")
         return tariff.Plan(
