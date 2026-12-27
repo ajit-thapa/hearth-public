@@ -1,7 +1,7 @@
 """hearth.db: everything Hearth knows, in one SQLite file inside Home Assistant.
 
-Step 1 of the move away from the JSON files put this file beside them. Step 3 reads your own tariff and the sensor list
-from here; everything else is still read from the JSON files. If this file cannot be read, Hearth uses its settings as before. Pure Python and blocking: `database_feature` calls it from a worker thread.
+Step 1 of the move away from the JSON files: Hearth writes here beside them and still reads from them, so a fault here
+can never change what Hearth shows or decides. Pure Python and blocking: `database_feature` calls it from a worker thread.
 
 Each call opens the file, does its work in one transaction and closes it again. That leaves no connection behind when
 Hearth reloads, and a complete file on disk for Home Assistant's own backup to copy."""
@@ -289,27 +289,6 @@ class Database:
         """(name, declared type) of each column; ``table`` must be one of Hearth's own."""
         with closing(self._connect()) as db:
             return [(r["name"], r["type"]) for r in db.execute(f"PRAGMA table_info({table})")] if table.isidentifier() else []
-
-    def own_tariff(self, day: str | None = None) -> dict[str, Any] | None:
-        """Your own tariff in force on ``day`` (the open one when None), with its bands. None when there is none."""
-        with closing(self._connect()) as db:
-            if day is None:
-                row = db.execute("SELECT * FROM tariff WHERE own = 1 AND valid_to IS NULL ORDER BY valid_from DESC LIMIT 1").fetchone()
-            else:
-                row = db.execute("SELECT * FROM tariff WHERE own = 1 AND valid_from <= ? AND (valid_to IS NULL OR valid_to > ?) "
-                                 "ORDER BY valid_from DESC LIMIT 1", (day, day)).fetchone()
-            if row is None:
-                return None
-            bands = [dict(r) for r in db.execute("SELECT direction, rank, start_hour, end_hour, days, months, rate_c FROM tariff_band "
-                                                 "WHERE tariff_id = ? ORDER BY direction, rank", (row["id"],))]
-        out = dict(row)
-        out["extra"] = json.loads(out["extra"] or "{}")
-        return {**out, "bands": bands}
-
-    def sources(self) -> list[dict[str, Any]]:
-        """Every sensor choice, first choice before backup."""
-        with closing(self._connect()) as db:
-            return [dict(r) for r in db.execute("SELECT asset_id, role, priority, entity_id, invert FROM source ORDER BY asset_id, role, priority")]
 
     def pull(self, sql: str, args: tuple = ()) -> list[dict[str, Any]]:
         """Rows of a read-only query written by Hearth itself."""

@@ -108,96 +108,10 @@ def plan_bands(p: tariff_mod.Plan) -> list[dict[str, Any]]:
     return [band(d, n, rate, w, dd, m) for n, (d, rate, w, dd, m) in enumerate(out, 1) if w[0] != w[1]]
 
 
-def bands_plan(kind: str, supply_c: float, bands: list[dict[str, Any]], extra: dict[str, Any] | None = None) -> tariff_mod.Plan:
-    """The other way round from `plan_bands`: a stored tariff as the plan Hearth prices with.
-
-    Ranks are fixed by `plan_bands`, so each band says which price it is. A band that was never stored had an empty
-    window and priced no hour; its window stays empty here and its rate is the example, which then prices nothing either."""
-    base, extra = tariff_mod.Plan(), extra or {}
-    demand = extra.get("demand") or {}
-    by = {(b["direction"], int(b["rank"])): b for b in bands}
-    supply = float(supply_c)
-    if kind == "flat":
-        imp, exp = by.get(("import", 1)), by.get(("export", 1))
-        return tariff_mod.Plan(kind="flat", flat_rate=float(imp["rate_c"]) if imp else base.flat_rate,
-                               flat_fit=float(exp["rate_c"]) if exp else base.flat_fit, supply_charge=supply)
-    imports = [r for d, r in by if d == "import"]
-    high = max(imports, default=4) == 4            # the off-peak band always exists and is last: rank 4 with a high season, 3 without
-    ranks = dict(zip(("shoulder", "high", "low", "off", "evening", "morning", "fit_off") if high else
-                     ("shoulder", "low", "off", "evening", "morning", "fit_off"), range(1, 8), strict=False))
-    get = lambda name, d: by.get((d, ranks[name])) if name in ranks else None
-
-    def rate(name: str, d: str, default: float) -> float:
-        return float(b["rate_c"]) if (b := get(name, d)) else default
-
-    def window(name: str, d: str) -> tuple[int, int]:
-        return (int(b["start_hour"]), int(b["end_hour"])) if (b := get(name, d)) else (0, 0)
-
-    peak = get("high", "import") or get("low", "import")
-    days = {"business": "business", "weekday": "weekdays", "all": "everyday"}.get(peak["days"], "business") if peak else base.peak_days
-    hb = get("high", "import")
-    months = tuple(int(m) for m in hb["months"].split(",") if m) if hb else (base.high_months if high else ())
-    low_peak = rate("low", "import", base.low_season_peak)
-    return tariff_mod.Plan(
-        kind="tou", supply_charge=supply,
-        shoulder=rate("shoulder", "import", base.shoulder), shoulder_window=window("shoulder", "import"),
-        high_season_peak=rate("high", "import", low_peak), low_season_peak=low_peak,
-        peak_window=window("high", "import") if get("high", "import") else window("low", "import"),
-        off_peak=rate("off", "import", base.off_peak), peak_days=days, high_months=months,
-        fit_evening=rate("evening", "export", base.fit_evening), fit_evening_window=window("evening", "export"),
-        fit_morning=rate("morning", "export", base.fit_morning), fit_morning_window=window("morning", "export"),
-        fit_off_peak=rate("fit_off", "export", base.fit_off_peak),
-        demand_rate_high=float(demand.get("high") or 0), demand_rate_low=float(demand.get("low") or 0))
-
-
-def plan_rates(p: tariff_mod.Plan) -> dict[str, float]:
-    """A plan's prices under the setting names, for filling settings that lost them."""
-    from .const import (
-        CONF_FIT_EVENING,
-        CONF_FIT_MORNING,
-        CONF_FIT_OTHER,
-        CONF_RATE_HIGH_PEAK,
-        CONF_RATE_LOW_PEAK,
-        CONF_RATE_OFF_PEAK,
-        CONF_RATE_SHOULDER,
-        CONF_SUPPLY,
-    )
-    if p.kind != "tou":
-        return {}
-    return {CONF_RATE_SHOULDER: p.shoulder, CONF_RATE_OFF_PEAK: p.off_peak, CONF_RATE_HIGH_PEAK: p.high_season_peak,
-            CONF_RATE_LOW_PEAK: p.low_season_peak, CONF_FIT_EVENING: p.fit_evening, CONF_FIT_MORNING: p.fit_morning,
-            CONF_FIT_OTHER: p.fit_off_peak, CONF_SUPPLY: p.supply_charge}
-
-
-def plan_windows(p: tariff_mod.Plan) -> dict[str, Any]:
-    """A plan's windows, season and peak days under the setting names."""
-    from .const import (
-        CONF_FIT_EVENING_END,
-        CONF_FIT_EVENING_START,
-        CONF_FIT_MORNING_END,
-        CONF_FIT_MORNING_START,
-        CONF_HIGH_MONTHS,
-        CONF_PEAK_DAYS,
-        CONF_PEAK_END,
-        CONF_PEAK_START,
-        CONF_SHOULDER_END,
-        CONF_SHOULDER_START,
-    )
-    if p.kind != "tou":
-        return {}
-    at = lambda h: f"{int(h) % 24:02d}:00:00"
-    out = {CONF_HIGH_MONTHS: [str(m) for m in p.high_months], CONF_PEAK_DAYS: p.peak_days}
-    for (start, end), w in (((CONF_SHOULDER_START, CONF_SHOULDER_END), p.shoulder_window), ((CONF_PEAK_START, CONF_PEAK_END), p.peak_window),
-                            ((CONF_FIT_EVENING_START, CONF_FIT_EVENING_END), p.fit_evening_window),
-                            ((CONF_FIT_MORNING_START, CONF_FIT_MORNING_END), p.fit_morning_window)):
-        out[start], out[end] = at(w[0]), at(w[1])
-    return out
-
-
 def tariffs(brain) -> list[dict[str, Any]]:
     o, out = brain.opts, []
     if not repair.example_rates(o):  # example rates are nobody's tariff: no row, so no made-up cost later
-        p = brain.energy.options_plan()
+        p = brain.energy.plan()
         kind = str(o.get(CONF_TARIFF_TYPE) or "tou")
         demand = {"high": p.demand_rate_high, "low": p.demand_rate_low} if p.demand_rate_high or p.demand_rate_low else {}
         out.append({"own": True, "ref": "own", "name": str(o.get(CONF_PLAN_NAME) or "My plan"), "kind": kind, "supply_c": p.supply_charge,

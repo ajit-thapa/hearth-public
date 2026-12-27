@@ -1,12 +1,8 @@
 # Hearth — changelog
 
-## 0.112.0
+## 0.111.1
 
-- New: Hearth now reads your own tariff and its sensor list from `hearth.db` (step 3 of the move to one database). Everything else is still read from the older files.
-- New: if your rates are lost and fall back to Hearth's examples, prices keep coming from the tariff in `hearth.db`, and the rates and their windows are put back into the settings by themselves, with nothing to type.
-- New: a sensor choice that disappears from the settings is taken back from `hearth.db` at start. One you cleared on purpose stays cleared.
-- Change: rates you have just changed win until they reach the database, and an unreadable database leaves Hearth on its settings, as before.
-- Change: the database status says where the tariff came from and which sensors it put back.
+- Fix: Charge plans and notifications no longer cap at 5 kW when the inverter is the brain. The limit follows the fastest battery charge Hearth has seen (9.3 kW combined here), never below the setting.
 
 ## 0.111.0
 
