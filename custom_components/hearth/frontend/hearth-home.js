@@ -2272,6 +2272,23 @@ class HearthHome extends HTMLElement {
       <div class="ch-goal"><span>${icon('star')}${escapeHTML(line)}</span><i aria-hidden="true"><b style="width:${pct}%"></b></i></div>
       <div class="ch-list">${c.items.map(i => `<button class="preset" data-act="chore" data-id="${escapeHTML(i.id)}" aria-pressed="${i.done}"><span class="ch-box" aria-hidden="true">${i.done ? '✓' : ''}</span><span>${escapeHTML(i.name)}${hint(i) ? `<small>${hint(i)}</small>` : ''}</span></button>`).join('')}</div></section>`;
   }
+  /* TV time: a switch that adds extra TV time tonight, with tonight's TV-off time.
+   * Finds switch.tv_extra_time and sensor.tv_curfew by itself; card config tv_time: {switch, curfew, amount} overrides. */
+  tvTimeHTML() {
+    const cfg = this.config?.tv_time || {};
+    if (cfg === false || !this.shown('tvtime','On home page')) return '';
+    const sw = this.row(cfg.switch || 'switch.tv_extra_time');
+    if (!sw) return '';
+    const cur = this.row(cfg.curfew || 'sensor.tv_curfew'), amt = this.row(cfg.amount || 'input_number.tv_extra_time_amount');
+    const bonus = this.row(cfg.bonus || 'input_number.tv_bonus_minutes_tonight');
+    const at = cur && Date.parse(cur.state), on = sw.state === 'on';
+    const when = Number.isFinite(at) ? new Date(at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '—';
+    const mins = Math.round(parseFloat((on ? bonus : amt)?.state)) || 0;
+    const line = `${T('TV off tonight')} ${when}${on && mins ? ` · +${mins} min` : ''}`;
+    const btn = `<button class="preset" data-act="toggle" data-id="${escapeHTML(sw.id)}" aria-pressed="${on}" ${!['on','off'].includes(sw.state) || this.pending.has(sw.id) ? 'disabled' : ''}>${icon('clock')}${escapeHTML(on ? T('Extra time on') : T('Add {n} min tonight',{n:mins || 30}))}</button>`;
+    return `<section class="section chores" aria-labelledby="tv-h"><div class="section-head"><h2 id="tv-h">${escapeHTML(T('TV time'))}</h2></div>
+      <div class="ch-goal"><span>${icon('clock')}${escapeHTML(line)}</span></div><div class="ch-list">${btn}</div></section>`;
+  }
   async choreTick(id, done) {
     try {
       const r = await this._hass.callWS({type:'hearth/chore', chore:id, done});
@@ -3181,7 +3198,7 @@ class HearthHome extends HTMLElement {
         <div class="stage-foot"><span id="stage-weather" class="weather"></span><button data-act="power" class="quiet" hidden>${T('Power draw')}</button><button data-act="close-event" class="quiet" hidden>${T('Close preview')}</button></div><button class="close-x" data-act="close-event" aria-label="${T('Close event preview')}">×</button><span class="signal-progress" aria-hidden="true" hidden></span></div>
         <button class="pet" id="home-pet" data-act="pet" >${SPANIEL}${RUNNER}<span class="pet-say"></span></button></div>
         <div class="presets" id="presets" role="group" aria-label="${T('Scenes')}" hidden></div>
-        <div id="ax-advice"></div><div id="home-week"></div><div id="home-chores"></div>
+        <div id="ax-advice"></div><div id="home-week"></div><div id="home-chores"></div><div id="home-tv"></div>
         <section class="section" aria-labelledby="now-heading"><div class="section-head"><h2 id="now-heading">${T('Now')}</h2></div><div class="overview"></div></section>
         <section class="section" id="home-rooms-section"><div class="section-head"><h2>${T('Rooms')}</h2><button class="quiet" data-go="rooms">${T('All rooms')}</button></div><div class="rooms" id="home-rooms"></div></section>
         <section class="section" id="activity" hidden><div class="section-head"><h2>${T('Recent events')}</h2></div><div class="activity"></div></section>
@@ -4018,6 +4035,7 @@ class HearthHome extends HTMLElement {
     if (page === 'home') {
       this.setHTML('.overview',this.overview(rows,named));
       this.setHTML('#home-chores',this.choresHTML());
+      this.setHTML('#home-tv',this.tvTimeHTML());
       this.setHTML('#home-week',this.hearth() ? this.hearthSolarWeek(this.hearth()) : '');
       const presets = this.presets(rows);
       this.$('#presets').hidden = !presets;

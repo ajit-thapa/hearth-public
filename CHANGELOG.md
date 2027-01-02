@@ -1,5 +1,9 @@
 # Hearth — changelog
 
+## 0.121.0
+
+- New: TV time on the home page: one tap adds extra TV time tonight and shows when the TV turns off. It finds the TV extra time switch and the TV curfew sensor by itself.
+
 ## 0.120.2
 
 - Fix: a small top-up (under 1.5 kWh) is no longer skipped when the battery would otherwise miss 100% by 17:00.
