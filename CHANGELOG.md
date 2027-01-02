@@ -1,5 +1,9 @@
 # Hearth — changelog
 
+## 0.121.1
+
+- Change: TV time lets you pick +30, +60, +90 or +120 min tonight. Tap the same one again, or "No extra time", to take it back.
+
 ## 0.121.0
 
 - New: TV time on the home page: one tap adds extra TV time tonight and shows when the TV turns off. It finds the TV extra time switch and the TV curfew sensor by itself.

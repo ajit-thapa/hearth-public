@@ -2285,7 +2285,9 @@ class HearthHome extends HTMLElement {
     const when = Number.isFinite(at) ? new Date(at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '—';
     const mins = Math.round(parseFloat((on ? bonus : amt)?.state)) || 0;
     const line = `${T('TV off tonight')} ${when}${on && mins ? ` · +${mins} min` : ''}`;
-    const btn = `<button class="preset" data-act="toggle" data-id="${escapeHTML(sw.id)}" aria-pressed="${on}" ${!['on','off'].includes(sw.state) || this.pending.has(sw.id) ? 'disabled' : ''}>${icon('clock')}${escapeHTML(on ? T('Extra time on') : T('Add {n} min tonight',{n:mins || 30}))}</button>`;
+    const bid = (bonus || {}).id, cur0 = on ? mins : 0, busy = !bid || this.pending.has(bid);
+    const btn = [30,60,90,120].map(m => `<button class="preset" data-act="tv-bonus" data-id="${escapeHTML(bid || '')}" data-m="${m}" aria-pressed="${cur0 === m}" ${busy ? 'disabled' : ''}>${icon('clock')}+${m} min</button>`).join('')
+      + (on ? `<button class="preset" data-act="toggle" data-id="${escapeHTML(sw.id)}" aria-pressed="false" ${this.pending.has(sw.id) ? 'disabled' : ''}>${escapeHTML(T('No extra time'))}</button>` : '');
     return `<section class="section chores" aria-labelledby="tv-h"><div class="section-head"><h2 id="tv-h">${escapeHTML(T('TV time'))}</h2></div>
       <div class="ch-goal"><span>${icon('clock')}${escapeHTML(line)}</span></div><div class="ch-list">${btn}</div></section>`;
   }
@@ -5024,6 +5026,9 @@ class HearthHome extends HTMLElement {
     if (act === 'setup') { this.openSetup(); return; }
     if (act === 'menu') { this.toggleMenu(); return; }
     if (act && act !== 'menu' && ['ambient','builder','hub','theme'].includes(act) && button.closest('.ax-menu')) this.toggleMenu(false);
+    if (act === 'tv-bonus') { const m = Number(button.dataset.m), off = button.getAttribute('aria-pressed') === 'true';
+      this.pending.add(id); this.queue();
+      this._hass.callService('input_number','set_value',{entity_id:id, value: off ? 0 : m}).catch(e=>this.toast(String(e?.message || e))).finally(()=>{ this.pending.delete(id); this.queue(); }); return; }
     if (act === 'chore') { void this.choreTick(id, button.getAttribute('aria-pressed') !== 'true'); return; }
     if (act === 'ambient') { this.openAmbient(); return; }
     if (act === 'flow-reset') { void this.resetFlowOverrides(); return; }
